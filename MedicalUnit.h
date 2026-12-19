@@ -7,18 +7,22 @@
  * Class: MedicalUnit
  *
  * Responsibility:
- * Handles medical emergencies.
+ * Responds to medical emergencies.
  */
-class MedicalUnit : public Respo*seUnit {
+
+class MedicalUnit : public ResponseUnit {
 private:
-    int paramedi*Count;
+    int paramedicCount;
 
 public:
-    MedicalUnit(in* id,
-                const std::string& location,
-                int paramedicCount);
+    MedicalUnit(
+        int id,
+        const std::string& location,
+        int paramedicCount);
 
     void respond() override;
+
+    std::string getSpecialty() const override;
 
     void provideAid();
     void transportPatient();

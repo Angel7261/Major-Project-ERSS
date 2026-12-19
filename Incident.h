@@ -7,9 +7,11 @@
  * Class: Incident
  *
  * Responsibility:
- * Represents an emergency event occurring
- * within the simulation.
+ * Represents an emergency incident.
+ * Stores the incident ID, type, severity,
+ * and resolution status.
  */
+
 class Incident {
 private:
     int incidentID;
@@ -22,9 +24,14 @@ public:
 
     void updateSeverity(int newSeverity);
     void markResolved();
+
     std::string getStatus() const;
+    std::string getType() const;
 
     int getIncidentID() const;
+    int getSeverity() const;
+
+    bool isResolved() const;
 };
 
 #endif

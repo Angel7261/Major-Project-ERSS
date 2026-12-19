@@ -1,26 +1,31 @@
 #ifndef SIMULATION_H
 #define SIMULATION_H
 
-#include <vector>
+#include "Dispatcher.h"
+#include "Incident.h"
+#include "ResponseUnit.h"
 
-class Incident;
-class Dispatcher;
+#include <memory>
+#include <vector>
 
 /*
  * Class: Simulation
  *
  * Responsibility:
- * Controls the simulation,
- * generates incidents,
- * and tracks overall progress.
+ * Creates emergency incidents,
+ * manages response units,
+ * and coordinates the dispatch process.
  */
+
 class Simulation {
 private:
     int currentTime;
     int score;
 
-    std::vector<Incident*> incidents;
-    Dispatcher* dispatcher;
+    Dispatcher dispatcher;
+
+    std::vector<std::unique_ptr<Incident>> incidents;
+    std::vector<std::unique_ptr<ResponseUnit>> units;
 
 public:
     Simulation();

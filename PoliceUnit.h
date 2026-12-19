@@ -7,18 +7,22 @@
  * Class: PoliceUnit
  *
  * Responsibility:
- * Handles crime-related incidents.
+ * Responds to police-related emergencies.
  */
+
 class PoliceUnit : public ResponseUnit {
 private:
     int officerCount;
 
 public:
-    PoliceUnit(int id,
-               const std::string& location,
-               int officerCount);
+    PoliceUnit(
+        int id,
+        const std::string& location,
+        int officerCount);
 
     void respond() override;
+
+    std::string getSpecialty() const override;
 
     void patrolArea();
     void arrestSuspect();
