@@ -4,6 +4,7 @@
 #include "Dispatcher.h"
 #include "Incident.h"
 #include "ResponseUnit.h"
+#include "TerminalDashboard.h"
 
 #include <memory>
 #include <vector>
@@ -12,26 +13,35 @@
  * Class: Simulation
  *
  * Responsibility:
- * Creates emergency incidents,
- * manages response units,
- * and coordinates the dispatch process.
+ * Controls the emergency response simulation.
+ *
+ * Creates incidents, registers emergency
+ * response units, coordinates dispatching,
+ * displays animations, and tracks results.
  */
 
 class Simulation {
 private:
+
     int currentTime;
     int score;
 
     Dispatcher dispatcher;
 
+    TerminalDashboard dashboard;
+
     std::vector<std::unique_ptr<Incident>> incidents;
+
     std::vector<std::unique_ptr<ResponseUnit>> units;
 
 public:
+
     Simulation();
 
     void startSimulation();
+
     void generateIncident();
+
     void endSimulation();
 
     int getScore() const;

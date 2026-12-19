@@ -6,6 +6,13 @@
 
 #include <iostream>
 #include <memory>
+#include <thread>
+#include <chrono>
+#include <utility>
+
+/*
+ * Constructor
+ */
 
 Simulation::Simulation()
     : currentTime(0),
@@ -14,9 +21,15 @@ Simulation::Simulation()
 {
 }
 
+
+/*
+ * Create emergency incidents.
+ */
+
 void Simulation::generateIncident()
 {
-    int id = 101 + static_cast<int>(incidents.size());
+    int id =
+        101 + static_cast<int>(incidents.size());
 
     std::string type;
 
@@ -41,66 +54,130 @@ void Simulation::generateIncident()
         severity
     );
 
-    Incident* incidentPointer = incident.get();
+    // Register incident with Dispatcher.
+    dispatcher.addIncident(incident.get());
 
-    dispatcher.addIncident(incidentPointer);
-
+    // Store incident inside Simulation.
     incidents.push_back(std::move(incident));
 
-    std::cout << "\nNew Emergency Created!\n";
-    std::cout << "Incident ID: " << id << "\n";
-    std::cout << "Type: " << type << "\n";
-    std::cout << "Status: Active\n";
+    std::cout
+        << "New Emergency Created!\n"
+        << "Incident ID: " << id << "\n"
+        << "Type: " << type << "\n"
+        << "Status: Active\n\n";
 }
+
+
+/*
+ * Start the simulation.
+ */
 
 void Simulation::startSimulation()
 {
-    std::cout << "================================\n";
-    std::cout << "EMERGENCY RESPONSE SIMULATION\n";
-    std::cout << "================================\n";
+    std::cout
+        << "========================================\n"
+        << "   EMERGENCY RESPONSE SIMULATION SYSTEM\n"
+        << "========================================\n\n";
 
-    std::cout << "\nSimulation Started!\n";
+    std::cout << "Starting emergency simulation...\n\n";
 
-    // Create response units
+
+    // Create emergency response units.
+
     units.push_back(
-        std::make_unique<FireUnit>(201, "Station A", 100)
+        std::make_unique<FireUnit>(
+            201,
+            "Fire Station A",
+            100
+        )
     );
 
     units.push_back(
-        std::make_unique<MedicalUnit>(202, "Hospital A", 3)
+        std::make_unique<MedicalUnit>(
+            202,
+            "Hospital A",
+            3
+        )
     );
 
     units.push_back(
-        std::make_unique<PoliceUnit>(203, "Station B", 2)
+        std::make_unique<PoliceUnit>(
+            203,
+            "Police Station B",
+            2
+        )
     );
 
-    // Register response units with dispatcher
+
+    // Register emergency response units.
+
     for (auto& unit : units)
     {
         dispatcher.addResponseUnit(unit.get());
     }
 
-    // Generate three incidents
+
+    // Generate three emergencies.
+
     for (int i = 0; i < 3; i++)
     {
         generateIncident();
     }
 
-    std::cout << "\n--- INITIAL INCIDENTS ---\n";
+
+    std::cout << "\nINITIAL INCIDENT REPORT\n";
+
     dispatcher.viewIncidents();
 
-    // Dispatch the appropriate unit to each incident
+
+    std::this_thread::sleep_for(
+        std::chrono::seconds(2)
+    );
+
+
+    /*
+     * Process each emergency.
+     *
+     * Find a matching response unit,
+     * display its movement,
+     * then dispatch it.
+     */
+
     for (auto& incident : incidents)
     {
+        if (incident->isResolved())
+        {
+            continue;
+        }
+
+        bool unitFound = false;
+
         for (auto& unit : units)
         {
-            if (incident->getType() == unit->getSpecialty())
+            if (
+                incident->getType() ==
+                unit->getSpecialty()
+                &&
+                unit->getStatus() == "Available"
+            )
             {
+                unitFound = true;
+
+                // Display animated response.
+                dashboard.animateResponse(
+                    *incident,
+                    *unit
+                );
+
+
+                // Assign response unit.
                 dispatcher.assignUnit(
                     incident.get(),
                     unit.get()
                 );
 
+
+                // Award points if resolved.
                 if (incident->isResolved())
                 {
                     score += 10;
@@ -110,25 +187,92 @@ void Simulation::startSimulation()
             }
         }
 
+
+        if (!unitFound)
+        {
+            std::cout
+                << "No available unit for Incident "
+                << incident->getIncidentID()
+                << "\n";
+        }
+
+
         currentTime++;
+
+
+        std::this_thread::sleep_for(
+            std::chrono::seconds(2)
+        );
     }
 
-    std::cout << "\n--- FINAL INCIDENTS ---\n";
-    dispatcher.viewIncidents();
 
+    // Display final results.
     endSimulation();
 }
 
+
+/*
+ * End simulation and show results.
+ */
+
 void Simulation::endSimulation()
 {
-    std::cout << "\n================================\n";
-    std::cout << "SIMULATION COMPLETE\n";
-    std::cout << "================================\n";
+    std::cout << "\033[2J\033[H";
 
-    std::cout << "Final Score: " << score << "\n";
-    std::cout << "Simulation Time Steps: "
-              << currentTime << "\n";
+    std::cout
+        << "==================================================\n"
+        << "          EMERGENCY RESPONSE FINAL REPORT\n"
+        << "==================================================\n\n";
+
+    dispatcher.viewIncidents();
+
+
+    int resolvedCount = 0;
+
+    for (const auto& incident : incidents)
+    {
+        if (incident->isResolved())
+        {
+            resolvedCount++;
+        }
+    }
+
+
+    std::cout
+        << "\nSIMULATION STATISTICS\n"
+        << "--------------------------------------------------\n";
+
+    std::cout
+        << "Total Incidents: "
+        << incidents.size()
+        << "\n";
+
+    std::cout
+        << "Resolved Incidents: "
+        << resolvedCount
+        << "\n";
+
+    std::cout
+        << "Final Score: "
+        << score
+        << "\n";
+
+    std::cout
+        << "Simulation Time Steps: "
+        << currentTime
+        << "\n";
+
+
+    std::cout
+        << "\n==================================================\n"
+        << "              SIMULATION COMPLETE\n"
+        << "==================================================\n";
 }
+
+
+/*
+ * Return simulation score.
+ */
 
 int Simulation::getScore() const
 {
