@@ -6,6 +6,7 @@
 
 #include <iostream>
 #include <memory>
+#include <string>
 #include <thread>
 #include <chrono>
 #include <utility>
@@ -17,27 +18,50 @@
 Simulation::Simulation()
     : currentTime(0),
       score(0),
+      difficulty(2),
+      roundNumber(0),
+      totalResolved(0),
       dispatcher("Central Dispatch")
 {
 }
 
 
 /*
- * Create emergency incidents.
+ * Set difficulty for the next round.
+ */
+
+void Simulation::setDifficulty(int level)
+{
+    if (level >= 1 && level <= 3)
+    {
+        difficulty = level;
+    }
+    else
+    {
+        difficulty = 2;
+    }
+}
+
+
+/*
+ * Generate an emergency incident.
  */
 
 void Simulation::generateIncident()
 {
-    int id =
-        101 + static_cast<int>(incidents.size());
+    int incidentNumber =
+        static_cast<int>(incidents.size());
+
+    int id = 101 + incidentNumber;
 
     std::string type;
 
-    if (id == 101)
+    // Rotate between emergency types
+    if (incidentNumber % 3 == 0)
     {
         type = "Fire";
     }
-    else if (id == 102)
+    else if (incidentNumber % 3 == 1)
     {
         type = "Medical";
     }
@@ -46,7 +70,8 @@ void Simulation::generateIncident()
         type = "Police";
     }
 
-    int severity = 5;
+    // Difficulty affects incident severity
+    int severity = 2 + difficulty;
 
     auto incident = std::make_unique<Incident>(
         id,
@@ -54,97 +79,153 @@ void Simulation::generateIncident()
         severity
     );
 
-    // Register incident with Dispatcher.
+    // Register incident with dispatcher
     dispatcher.addIncident(incident.get());
 
-    // Store incident inside Simulation.
+    // Preserve incident in the session
     incidents.push_back(std::move(incident));
 
     std::cout
-        << "New Emergency Created!\n"
+        << "\nNew Emergency Created!\n"
         << "Incident ID: " << id << "\n"
         << "Type: " << type << "\n"
-        << "Status: Active\n\n";
+        << "Severity: " << severity << "\n"
+        << "Status: Active\n";
 }
 
 
 /*
- * Start the simulation.
+ * Start one new round.
  */
 
 void Simulation::startSimulation()
 {
+    roundNumber++;
+
+    std::string difficultyName;
+    int incidentCount;
+
+    if (difficulty == 1)
+    {
+        difficultyName = "EASY";
+        incidentCount = 2;
+    }
+    else if (difficulty == 2)
+    {
+        difficultyName = "NORMAL";
+        incidentCount = 3;
+    }
+    else
+    {
+        difficultyName = "HARD";
+        incidentCount = 5;
+    }
+
     std::cout
-        << "========================================\n"
-        << "   EMERGENCY RESPONSE SIMULATION SYSTEM\n"
-        << "========================================\n\n";
+        << "\n========================================\n"
+        << "       EMERGENCY RESPONSE SIMULATION\n"
+        << "========================================\n";
 
-    std::cout << "Starting emergency simulation...\n\n";
+    std::cout
+        << "\nROUND: " << roundNumber
+        << "\nDIFFICULTY: " << difficultyName
+        << "\nNEW EMERGENCIES: " << incidentCount
+        << "\nCURRENT SCORE: " << score
+        << "\n";
 
+    /*
+     * Create response units only once.
+     *
+     * Prevents duplicate units when
+     * starting additional rounds.
+     */
 
-    // Create emergency response units.
+    if (units.empty())
+    {
+        units.push_back(
+            std::make_unique<FireUnit>(
+                201,
+                "Fire Station A",
+                100
+            )
+        );
 
-    units.push_back(
-        std::make_unique<FireUnit>(
-            201,
-            "Fire Station A",
-            100
-        )
-    );
+        units.push_back(
+            std::make_unique<MedicalUnit>(
+                202,
+                "Hospital A",
+                3
+            )
+        );
 
-    units.push_back(
-        std::make_unique<MedicalUnit>(
-            202,
-            "Hospital A",
-            3
-        )
-    );
+        units.push_back(
+            std::make_unique<PoliceUnit>(
+                203,
+                "Police Station B",
+                2
+            )
+        );
 
-    units.push_back(
-        std::make_unique<PoliceUnit>(
-            203,
-            "Police Station B",
-            2
-        )
-    );
+        // Register units once
+        for (auto& unit : units)
+        {
+            dispatcher.addResponseUnit(unit.get());
+        }
+    }
 
-
-    // Register emergency response units.
+    /*
+     * Replenish fire resources
+     * before each round.
+     */
 
     for (auto& unit : units)
     {
-        dispatcher.addResponseUnit(unit.get());
+        FireUnit* fireUnit =
+            dynamic_cast<FireUnit*>(unit.get());
+
+        if (fireUnit != nullptr)
+        {
+            fireUnit->refillWater();
+        }
     }
 
+    /*
+     * Remember where the current
+     * round's incidents begin.
+     */
 
-    // Generate three emergencies.
+    std::size_t roundStart = incidents.size();
 
-    for (int i = 0; i < 3; i++)
+    int roundResolved = 0;
+
+    /*
+     * Generate new emergencies
+     * based on difficulty.
+     */
+
+    for (int i = 0; i < incidentCount; i++)
     {
         generateIncident();
     }
 
-
-    std::cout << "\nINITIAL INCIDENT REPORT\n";
-
-    dispatcher.viewIncidents();
-
+    std::cout
+        << "\nStarting emergency responses...\n";
 
     std::this_thread::sleep_for(
-        std::chrono::seconds(2)
+        std::chrono::seconds(1)
     );
 
-
     /*
-     * Process each emergency.
-     *
-     * Find a matching response unit,
-     * display its movement,
-     * then dispatch it.
+     * Process only the incidents
+     * created during this round.
      */
 
-    for (auto& incident : incidents)
+    for (std::size_t i = roundStart;
+         i < incidents.size();
+         i++)
     {
+        Incident* incident = incidents[i].get();
+
         if (incident->isResolved())
         {
             continue;
@@ -155,123 +236,161 @@ void Simulation::startSimulation()
         for (auto& unit : units)
         {
             if (
-                incident->getType() ==
-                unit->getSpecialty()
+                incident->getType() == unit->getSpecialty()
                 &&
                 unit->getStatus() == "Available"
             )
             {
                 unitFound = true;
 
-                // Display animated response.
+                /*
+                 * Feature #2:
+                 * Animate emergency response.
+                 */
+
                 dashboard.animateResponse(
                     *incident,
                     *unit
                 );
 
+                /*
+                 * Feature #1:
+                 * Assign response unit.
+                 */
 
-                // Assign response unit.
                 dispatcher.assignUnit(
-                    incident.get(),
+                    incident,
                     unit.get()
                 );
 
+                /*
+                 * Award points if resolved.
+                 */
 
-                // Award points if resolved.
                 if (incident->isResolved())
                 {
                     score += 10;
+                    totalResolved++;
+                    roundResolved++;
                 }
 
                 break;
             }
         }
 
-
         if (!unitFound)
         {
             std::cout
-                << "No available unit for Incident "
+                << "\nNo available unit for Incident "
                 << incident->getIncidentID()
                 << "\n";
         }
 
-
         currentTime++;
 
-
         std::this_thread::sleep_for(
-            std::chrono::seconds(2)
+            std::chrono::milliseconds(500)
         );
     }
 
+    /*
+     * Display results for this round.
+     */
 
-    // Display final results.
-    endSimulation();
+    std::cout << "\033[2J\033[H";
+
+    std::cout
+        << "========================================\n"
+        << "            ROUND COMPLETE!\n"
+        << "========================================\n";
+
+    std::cout
+        << "\nRound Number: " << roundNumber
+        << "\nDifficulty: " << difficultyName
+        << "\nIncidents This Round: " << incidentCount
+        << "\nResolved This Round: " << roundResolved
+        << "\n";
+
+    std::cout
+        << "\nROUND INCIDENT REPORT\n"
+        << "----------------------------------------\n";
+
+    for (std::size_t i = roundStart;
+         i < incidents.size();
+         i++)
+    {
+        std::cout
+            << "Incident "
+            << incidents[i]->getIncidentID()
+            << " | "
+            << incidents[i]->getType()
+            << " | "
+            << incidents[i]->getStatus()
+            << "\n";
+    }
+
+    std::cout
+        << "\n----------------------------------------\n"
+        << "CUMULATIVE SCORE: " << score
+        << "\nTOTAL RESOLVED: " << totalResolved
+        << "\nROUNDS COMPLETED: " << roundNumber
+        << "\n----------------------------------------\n";
+
+    std::cout
+        << "\nYou can continue playing another round!\n";
 }
 
 
 /*
- * End simulation and show results.
+ * End the gaming session.
  */
 
 void Simulation::endSimulation()
 {
-    std::cout << "\033[2J\033[H";
-
-    std::cout
-        << "==================================================\n"
-        << "          EMERGENCY RESPONSE FINAL REPORT\n"
-        << "==================================================\n\n";
-
-    dispatcher.viewIncidents();
-
-
-    int resolvedCount = 0;
-
-    for (const auto& incident : incidents)
-    {
-        if (incident->isResolved())
-        {
-            resolvedCount++;
-        }
-    }
-
-
-    std::cout
-        << "\nSIMULATION STATISTICS\n"
-        << "--------------------------------------------------\n";
-
-    std::cout
-        << "Total Incidents: "
-        << incidents.size()
-        << "\n";
-
-    std::cout
-        << "Resolved Incidents: "
-        << resolvedCount
-        << "\n";
-
-    std::cout
-        << "Final Score: "
-        << score
-        << "\n";
-
-    std::cout
-        << "Simulation Time Steps: "
-        << currentTime
-        << "\n";
-
-
-    std::cout
-        << "\n==================================================\n"
-        << "              SIMULATION COMPLETE\n"
-        << "==================================================\n";
+    showSessionSummary();
 }
 
 
 /*
- * Return simulation score.
+ * Display overall session results.
+ */
+
+void Simulation::showSessionSummary() const
+{
+    std::cout
+        << "\n========================================\n"
+        << "         ERSS SESSION STATISTICS\n"
+        << "========================================\n";
+
+    std::cout
+        << "\nRounds Completed: "
+        << roundNumber;
+
+    std::cout
+        << "\nTotal Incidents Generated: "
+        << incidents.size();
+
+    std::cout
+        << "\nTotal Incidents Resolved: "
+        << totalResolved;
+
+    std::cout
+        << "\nFinal Score: "
+        << score;
+
+    std::cout
+        << "\nSimulation Time Steps: "
+        << currentTime;
+
+    std::cout
+        << "\n\n========================================\n"
+        << "          THANK YOU FOR PLAYING!\n"
+        << "========================================\n";
+}
+
+
+/*
+ * Return the current score.
  */
 
 int Simulation::getScore() const
